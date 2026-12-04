@@ -9,3 +9,9 @@ The database name remains NewKhanMobileDB and upgrade version is 3; previous rec
 
 ## v5 notes
 Before updating, download a fresh JSON backup. Replace the same five app files. Database schema version is unchanged; do not clear browser site data. After deployment, reload the app and verify product rate autofill and invoice balance display.
+
+## v6
+Replace the same five app files after downloading a fresh backup. Do not clear browser storage. The service-worker cache name changes to refresh the app code.
+
+## v7 Sale invoice layout
+Replace the same five app files after taking a fresh JSON backup. No database schema change. The sale screen now supports multi-item invoices and prints the Sale Invoice heading at the top.

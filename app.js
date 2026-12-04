@@ -14,64 +14,58 @@ async function list(store,fmt){let a=(await all(store)).sort((x,y)=>(y.id||0)-(x
 async function show(v){let w=$('workspace');w.hidden=false;w.innerHTML='<p>Loading…</p>';let[p,c,sup,im]=await Promise.all(['products','customers','suppliers','imeis'].map(all));let po=p.map(x=>({v:x.id,t:`${x.name} (Stock ${x.qty||0})`}));
 if(v==='products'){w.innerHTML=`<h2>Products & Stock</h2><form id="f">${input('name','Product / Model')}${select('category','Category',[{v:'Mobile',t:'Mobile'},{v:'Accessory',t:'Accessory'},{v:'Other',t:'Other'}])}${input('qty','Opening quantity','number')}${input('cost','Purchase rate (PKR)','number')}${input('price','Sale rate (PKR)','number')}<button class="primary">Save product</button></form><div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();await add('products',data(e.target));e.target.reset();await list('products',x=>`${esc(x.name)} · Qty ${x.qty} · ${money(x.price)}`);stats()};await list('products',x=>`${esc(x.name)} · Qty ${x.qty} · ${money(x.price)}`);return}
 if(v==='customers'||v==='suppliers'){let st=v;w.innerHTML=`<h2>${v==='customers'?'Customers':'Suppliers'}</h2><form id="f">${input('name',v==='customers'?'Customer name':'Supplier name')}${input('phone','Mobile number','tel',false)}${st==='customers'?input('openingBalance','Opening balance (PKR)','number',false):''}${input('note','Address / Note','text',false)}<button class="primary">Save</button></form><div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();await add(st,data(e.target));e.target.reset();await list(st,x=>`${esc(x.name)} · ${esc(x.phone||'')}`);stats()};await list(st,x=>`${esc(x.name)} · ${esc(x.phone||'')}`);return}
-if(v==='purchases'||v==='sales'){
- if(!p.length){w.innerHTML='<h2>Entry</h2><p class="muted">Pehle Products & Stock mein product add karein.</p>';return}
- let sale=v==='sales';
- w.innerHTML=`<h2>${sale?'Sales & Invoice':'Purchase Entry'}</h2><form id="f">
- ${sale?select('customer','Customer',[{v:'Walk-in',t:'Walk-in'},...c.map(x=>({v:x.name,t:x.name}))],false):select('supplier','Supplier',[{v:'',t:'Select supplier'},...sup.map(x=>({v:x.name,t:x.name}))],false)}
- ${select('productId','Product',po)}
- ${input('qty','Quantity','number')}
- ${input('rate',sale?'Sale rate per unit (PKR)':'Purchase rate per unit (PKR)','number')}
- ${sale?'':input('saleRate','Item sale rate (PKR)','number')}
- <div class="field"><label>Item Discount Percentage (%)</label><input name="discountPct" type="number" min="0" max="100" step="0.01" value="0"></div>
- <div class="field"><label>Item Discount Amount (PKR)</label><input name="discountRs" type="number" min="0" step="0.01" value="0"></div>
- ${sale?input('imei','IMEI1 (optional)','text',false)+select('payment','Payment mode',[{v:'Cash',t:'Cash'},{v:'Bank',t:'Bank'},{v:'Credit',t:'Credit'}]):input('invoice','Supplier invoice no.','text',false)}
- <button class="primary">Save ${sale?'sale':'purchase'}</button></form><div id="records"></div>`;
- const productSelect=$('f').elements.productId;
- const rateField=$('f').elements.rate;
- const saleRateField=$('f').elements.saleRate;
- const fillRates=()=>{
-   let selected=p.find(x=>x.id===Number(productSelect.value));
-   if(!selected)return;
-   if(sale){rateField.value=Number(selected.price)||0}
-   else{rateField.value=Number(selected.cost)||0;saleRateField.value=Number(selected.price)||0}
+if(v==='sales'){
+ if(!p.length){w.innerHTML='<h2>Sale Invoice</h2><p class="muted">Pehle Products & Stock mein product add karein.</p>';return}
+ const customerOptions=[{v:'Walk-in',t:'Walk-in'},...c.map(x=>({v:x.name,t:x.name}))];
+ const productOptions=p.map(x=>({v:x.id,t:x.name+' (Stock '+(Number(x.qty)||0)+')'}));
+ w.innerHTML=`<div class="sale-head"><h2>Sale Invoice</h2><div class="sale-mode"><label><input type="radio" name="saleMode" value="Credit" checked> Credit</label><label><input type="radio" name="saleMode" value="Cash"> Cash</label></div></div>
+ <form id="saleForm">
+ <div class="party-balance">Party Balance: <strong id="partyBalance">PKR 0</strong></div>
+ ${select('customer','Customer *',customerOptions)}
+ ${input('billingName','Billing Name (Optional)','text',false)}
+ ${input('phone','Phone Number','tel',false)}
+ <h3 class="billed-title">▾ Billed Items</h3><div id="saleItems"></div>
+ <button type="button" class="secondary" id="addSaleItem">＋ Add Items</button>
+ <div class="sale-totals"><div><span>Total Discount</span><b id="sumDiscount">PKR 0</b></div><div><span>Total Tax Amt</span><b>PKR 0</b></div><div><span>Total Qty</span><b id="sumQty">0</b></div><div><span>Subtotal</span><b id="sumSubtotal">PKR 0</b></div><div class="grand"><span>Net Total</span><b id="sumNet">PKR 0</b></div></div>
+ <div class="sale-actions"><button class="primary" type="submit">Save Sale Invoice</button></div></form><div id="records"></div>`;
+ const rows=$('saleItems');
+ const addRow=()=>{
+   const row=document.createElement('div');row.className='sale-item-row';
+   row.innerHTML=`${select('productId','Item / Product',productOptions)}<div class="sale-grid">${input('qty','Qty','number')}${input('rate','Rate (PKR)','number')}</div><div class="sale-grid">${input('discountPct','Discount (%)','number',false)}${input('discountRs','Discount (PKR)','number',false)}</div><div class="sale-line-total">Item Total: <b>PKR 0</b> <button type="button" class="remove-item">Remove</button></div>`;
+   rows.appendChild(row);
+   const sel=row.querySelector('[name="productId"]'),qty=row.querySelector('[name="qty"]'),rate=row.querySelector('[name="rate"]'),pct=row.querySelector('[name="discountPct"]'),drs=row.querySelector('[name="discountRs"]');
+   const calc=()=>{let gross=(Number(qty.value)||0)*(Number(rate.value)||0),disc=gross*(Number(pct.value)||0)/100+(Number(drs.value)||0);row.querySelector('.sale-line-total b').textContent=money(Math.max(0,gross-disc));updateTotals()};
+   const fill=()=>{let pr=p.find(x=>String(x.id)===String(sel.value));rate.value=String(Number(pr?.price??pr?.saleRate)||0);calc()};
+   sel.addEventListener('change',fill);[qty,rate,pct,drs].forEach(el=>el.addEventListener('input',calc));
+   row.querySelector('.remove-item').onclick=()=>{if(rows.children.length>1){row.remove();updateTotals()}};
+   fill();
  };
- productSelect.addEventListener('change',fillRates);fillRates();
- $('f').onsubmit=async e=>{
-   e.preventDefault();
-   let d=data(e.target),prod=p.find(x=>x.id===Number(d.productId)),q=Number(d.qty),rate=Number(d.rate);
-   if(!prod||q<=0||rate<0)return alert('Product, quantity and rate check karein.');
-   if(sale&&Number(prod.qty)<q)return alert('Stock kam hai.');
-   let imei=(d.imei||'').trim(),found=im.find(x=>x.imei===imei);
-   if(sale&&imei&&(!found||found.status==='sold'||found.productId!==prod.id))return alert('IMEI available nahi ya selected model se match nahi karta.');
-   let gross=q*rate,discountPct=Math.max(0,Number(d.discountPct)||0),discountRs=Math.max(0,Number(d.discountRs)||0);
-   let discountPercentAmount=gross*discountPct/100,discountTotal=discountPercentAmount+discountRs;
-   if(discountPct>100||discountTotal>gross)return alert('Discount total gross amount se zyada nahi ho sakta.');
-   let total=Math.max(0,gross-discountTotal),invoice=sale?'NKM-'+Date.now():d.invoice;
-   let previousBalance=0,closingBalance=0;
-   if(sale&&d.customer&&d.customer!=='Walk-in'){
-     let customer=c.find(x=>x.name===d.customer);
-     let [oldSales,oldReceipts]=await Promise.all([all('sales'),all('receipts')]);
-     previousBalance=Number(customer?.openingBalance)||0;
-     previousBalance+=oldSales.filter(x=>x.customer===d.customer).reduce((n,x)=>n+(Number(x.total)||0),0);
-     previousBalance-=oldReceipts.filter(x=>x.party===d.customer).reduce((n,x)=>n+(Number(x.amount)||0),0);
-     closingBalance=previousBalance+(d.payment==='Credit'?total:0);
-   }
-   try{
-     await txRun(['products',v,...(sale?['imeis']:[])],t=>{
-       prod.qty=(Number(prod.qty)||0)+(sale?-q:q);
-       if(!sale){prod.cost=rate;prod.price=Math.max(0,Number(d.saleRate)||0)}
-       t.objectStore('products').put(prod);
-       t.objectStore(v).add({...d,productId:prod.id,productName:prod.name,qty:q,rate,gross,discountPct,discountPercentAmount,discountRs,discountTotal,total,cost:Number(prod.cost)||0,invoice,previousBalance,closingBalance,createdAt:new Date().toISOString()});
-       if(sale&&imei){found.status='sold';found.saleInvoice=invoice;t.objectStore('imeis').put(found)}
-     });
-     e.target.reset();fillRates();
-     await list(v,x=>`${esc(x.invoice||'Legacy')} · ${esc(x.productName||x.description||'Entry')} · Qty ${x.qty||0} · ${money(x.total)}`);
-     await stats();
-     if(sale)printInvoice({invoice,customer:d.customer||'Walk-in',productName:prod.name,qty:q,rate,gross,discountPct,discountPercentAmount,discountRs,total,payment:d.payment,previousBalance,closingBalance});
-   }catch(err){alert('Save failed: '+err.message)}
+ const getLines=()=>[...rows.children].map(row=>{let val=n=>row.querySelector(`[name="${n}"]`)?.value||'';let prod=p.find(x=>String(x.id)===String(val('productId'))),qty=Number(val('qty')),rate=Number(val('rate')),gross=qty*rate,pct=Number(val('discountPct'))||0,drs=Number(val('discountRs'))||0,pctAmt=gross*pct/100,disc=pctAmt+drs;return {prod,qty,rate,gross,discountPct:pct,discountPercentAmount:pctAmt,discountRs:drs,discountTotal:disc,total:gross-disc}});
+ const updateTotals=()=>{let ls=getLines(),gross=ls.reduce((n,x)=>n+x.gross,0),disc=ls.reduce((n,x)=>n+x.discountTotal,0),qty=ls.reduce((n,x)=>n+x.qty,0),net=gross-disc;$('sumDiscount').textContent=money(disc);$('sumQty').textContent=qty;$('sumSubtotal').textContent=money(gross);$('sumNet').textContent=money(net)};
+ addRow();$('addSaleItem').onclick=addRow;
+ const refreshBalance=async()=>{let name=$('saleForm').elements.customer.value;if(name==='Walk-in'){$('partyBalance').textContent=money(0);return}let customer=c.find(x=>x.name===name),[ss,rr]=await Promise.all([all('sales'),all('receipts')]);let bal=Number(customer?.openingBalance)||0;bal+=ss.filter(x=>x.customer===name).reduce((n,x)=>n+(Number(x.total)||0),0);bal-=rr.filter(x=>x.party===name).reduce((n,x)=>n+(Number(x.amount)||0),0);$('partyBalance').textContent=money(bal)};
+ $('saleForm').elements.customer.addEventListener('change',refreshBalance);refreshBalance();
+ $('saleForm').onsubmit=async e=>{
+   e.preventDefault();let customer=e.target.elements.customer.value,mode=e.target.querySelector('[name="saleMode"]:checked').value,lines=getLines();
+   if(lines.some(x=>!x.prod||x.qty<=0||x.rate<0||x.discountPct>100||x.discountTotal>x.gross))return alert('Har item ka product, quantity, rate aur discount check karein.');
+   for(let line of lines)if((Number(line.prod.qty)||0)<line.qty)return alert('Stock kam hai: '+line.prod.name);
+   let previousBalance=0;
+   if(customer!=='Walk-in'){let cu=c.find(x=>x.name===customer),[ss,rr]=await Promise.all([all('sales'),all('receipts')]);previousBalance=Number(cu?.openingBalance)||0;previousBalance+=ss.filter(x=>x.customer===customer).reduce((n,x)=>n+(Number(x.total)||0),0);previousBalance-=rr.filter(x=>x.party===customer).reduce((n,x)=>n+(Number(x.amount)||0),0)}
+   let net=lines.reduce((n,x)=>n+x.total,0),invoice='NKM-'+Date.now(),paid=mode==='Cash'?net:0,closingBalance=previousBalance+net-paid,createdAt=new Date().toISOString();
+   try{await txRun(['products','sales'],t=>{for(let line of lines){line.prod.qty=(Number(line.prod.qty)||0)-line.qty;t.objectStore('products').put(line.prod);t.objectStore('sales').add({customer,billingName:e.target.elements.billingName.value,phone:e.target.elements.phone.value,payment:mode,invoice,productId:line.prod.id,productName:line.prod.name,qty:line.qty,rate:line.rate,gross:line.gross,discountPct:line.discountPct,discountPercentAmount:line.discountPercentAmount,discountRs:line.discountRs,discountTotal:line.discountTotal,total:line.total,previousBalance,closingBalance,createdAt})}});
+     printInvoice({invoice,customer,billingName:e.target.elements.billingName.value,phone:e.target.elements.phone.value,items:lines.map(x=>({...x,productName:x.prod.name})),gross:lines.reduce((n,x)=>n+x.gross,0),discount:lines.reduce((n,x)=>n+x.discountTotal,0),total:net,payment:mode,previousBalance,paid,closingBalance});
+     await stats();await list('sales',x=>`${esc(x.invoice)} · ${esc(x.customer)} · ${esc(x.productName)} · ${money(x.total)}`);e.target.reset();rows.innerHTML='';addRow();updateTotals();refreshBalance();
+   }catch(err){alert('Sale save failed: '+err.message)}
  };
- await list(v,x=>`${esc(x.invoice||'Legacy')} · ${esc(x.productName||x.description||'Entry')} · Qty ${x.qty||0} · ${money(x.total)}`);return
+ await list('sales',x=>`${esc(x.invoice||'Legacy')} · ${esc(x.customer||'')} · ${esc(x.productName||'')} · ${money(x.total)}`);return
+}
+if(v==='purchases'){
+ if(!p.length){w.innerHTML='<h2>Purchase Entry</h2><p class="muted">Pehle Products & Stock mein product add karein.</p>';return}
+ w.innerHTML=`<h2>Purchase Entry</h2><form id="f">${select('supplier','Supplier',[{v:'',t:'Select supplier'},...sup.map(x=>({v:x.name,t:x.name}))],false)}${select('productId','Product',po)}${input('qty','Quantity','number')}${input('rate','Purchase rate per unit (PKR)','number')}${input('saleRate','Item sale rate (PKR)','number')}<div class="field"><label>Item Discount Percentage (%)</label><input name="discountPct" type="number" min="0" max="100" step="0.01" value="0"></div><div class="field"><label>Item Discount Amount (PKR)</label><input name="discountRs" type="number" min="0" step="0.01" value="0"></div>${input('invoice','Supplier invoice no.','text',false)}<button class="primary">Save purchase</button></form><div id="records"></div>`;
+ const form=$('f'),ps=form.querySelector('[name="productId"]'),rf=form.querySelector('[name="rate"]'),sf=form.querySelector('[name="saleRate"]');
+ const fill=()=>{let pr=p.find(x=>String(x.id)===String(ps.value));rf.value=String(Number(pr?.cost??pr?.purchaseRate)||0);sf.value=String(Number(pr?.price??pr?.saleRate)||0)};
+ ps.addEventListener('change',fill);fill();
+ form.onsubmit=async e=>{e.preventDefault();let d=data(e.target),prod=p.find(x=>x.id===Number(d.productId)),q=Number(d.qty),rate=Number(d.rate),gross=q*rate,pct=Number(d.discountPct)||0,drs=Number(d.discountRs)||0,pctAmt=gross*pct/100,disc=pctAmt+drs;if(!prod||q<=0||pct>100||disc>gross)return alert('Purchase details/discount check karein.');let total=gross-disc;try{await txRun(['products','purchases'],t=>{prod.qty=(Number(prod.qty)||0)+q;prod.cost=rate;prod.purchaseRate=rate;prod.price=Number(d.saleRate)||0;prod.saleRate=prod.price;t.objectStore('products').put(prod);t.objectStore('purchases').add({...d,productId:prod.id,productName:prod.name,qty:q,rate,gross,discountPct:pct,discountPercentAmount:pctAmt,discountRs:drs,discountTotal:disc,total,createdAt:new Date().toISOString()})});e.target.reset();fill();await stats();await list('purchases',x=>`${esc(x.invoice||'')} · ${esc(x.productName)} · Qty ${x.qty} · ${money(x.total)}`)}catch(err){alert('Purchase save failed: '+err.message)}};await list('purchases',x=>`${esc(x.invoice||'')} · ${esc(x.productName)} · Qty ${x.qty} · ${money(x.total)}`);return
 }
 if(v==='imeis'){w.innerHTML=`<h2>IMEI1 Stock Register</h2><form id="f">${select('productId','Product',po)}${input('imei','IMEI1')}${input('supplier','Supplier / Purchased from','text',false)}${input('cost','Purchase cost (PKR)','number',false)}<button class="primary">Add IMEI1</button></form>${input('search','Search IMEI1','text',false)}<div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();let d=data(e.target),num=d.imei.trim();if((await all('imeis')).some(x=>x.imei===num))return alert('Duplicate IMEI1 already exists.');let prod=p.find(x=>x.id===Number(d.productId));await add('imeis',{...d,imei:num,productId:prod.id,productName:prod.name,cost:Number(d.cost)||0,status:'available'});e.target.reset();await imeiList();stats()};$('search').oninput=imeiList;await imeiList();return}
 if(v==='accounts'){w.innerHTML=`<h2>Receipts & Payments</h2><form id="f">${select('kind','Entry type',[{v:'receipt',t:'Customer receipt'},{v:'payment',t:'Supplier payment'}])}${input('party','Customer / Supplier name')}${input('amount','Amount (PKR)','number')}${input('method','Cash / Bank','text',false)}${input('note','Remarks','text',false)}<button class="primary">Save entry</button></form><div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();let d=data(e.target);await add(d.kind==='receipt'?'receipts':'payments',d);e.target.reset();await accountList()};await accountList();return}
@@ -98,13 +92,8 @@ async function imeiList(){let q=($('search')?.value||'').toLowerCase(),a=(await 
 async function accountList(){let[r,p]=await Promise.all([all('receipts'),all('payments')]);$('records').innerHTML='<h3>Customer receipts</h3>'+r.map(x=>`<div class="record">${esc(x.party)} · ${money(x.amount)}</div>`).join('')+'<h3>Supplier payments</h3>'+p.map(x=>`<div class="record">${esc(x.party)} · ${money(x.amount)}</div>`).join('')}
 function printInvoice(s){
  let w=window.open('','_blank');if(!w){alert('Allow popups to print invoice.');return}
- w.document.write(`<!doctype html><html><head><title>${esc(s.invoice)}</title><style>body{font:14px Arial;padding:24px;color:#222}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{border:1px solid #aaa;padding:9px;text-align:left}.right{text-align:right}.summary{width:360px;margin:20px 0 0 auto}.summary div{display:flex;justify-content:space-between;padding:5px;border-bottom:1px solid #ddd}</style></head><body>
- <h2>NEW KHAN MOBILE TRADERS</h2><p>Invoice: ${esc(s.invoice)}</p><p>Customer: ${esc(s.customer||'Walk-in')}</p>
- <table><tr><th>Product</th><th>Qty</th><th>Rate</th><th>Gross</th><th>Discount %</th><th>Discount Rs</th><th>Net</th></tr>
- <tr><td>${esc(s.productName)}</td><td>${s.qty}</td><td>${money(s.rate)}</td><td>${money(s.gross)}</td><td>${Number(s.discountPct)||0}% (${money(s.discountPercentAmount)})</td><td>${money(s.discountRs)}</td><td>${money(s.total)}</td></tr></table>
- <div class="summary"><div><b>Previous Balance</b><b>${money(s.previousBalance)}</b></div><div><b>Current Invoice</b><b>${money(s.total)}</b></div><div><b>Payment Mode</b><b>${esc(s.payment||'')}</b></div><div><b>Balance Due</b><b>${money(s.closingBalance)}</b></div></div>
- <p>Note: Cash/Bank sale is treated as paid in full for current invoice; Credit sale is added to customer balance.</p>
- <script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()
+ let rows=(s.items||[{productName:s.productName,qty:s.qty,rate:s.rate,gross:s.gross,discountPct:s.discountPct,discountPercentAmount:s.discountPercentAmount,discountRs:s.discountRs,total:s.total}]).map((x,i)=>`<section class="item"><b><small>#${i+1}</small> ${esc(x.productName)}</b><strong>${money(x.total)}</strong><div class="sub">Item Subtotal <span>${x.qty} × ${money(x.rate)} = ${money(x.gross)}</span></div><div class="discount">Discount (%): ${Number(x.discountPct)||0} <span>${money(x.discountPercentAmount)}</span></div><div class="discount">Discount (Rs): <span>${money(x.discountRs)}</span></div></section>`).join('');
+ w.document.write(`<!doctype html><html><head><title>${esc(s.invoice)}</title><style>body{font:15px Arial;padding:22px;color:#222;max-width:760px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #222;padding-bottom:12px}.mode{font-weight:bold}h2{margin:0}.party{margin:18px 0;padding:12px;border:1px solid #aaa;border-radius:8px}.item{background:#f5f5f5;border:1px solid #ddd;border-radius:8px;padding:14px;margin:12px 0}.item>b{font-size:17px}.item>strong{float:right}.sub,.discount{display:flex;justify-content:space-between;margin-top:12px;color:#555}.discount{color:#c88a28}.totals{margin:18px 0 0 auto;max-width:390px}.totals div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ddd}.totals .grand{font-size:19px;font-weight:bold}.muted{color:#777;font-size:12px}</style></head><body><div class="top"><h2>SALE INVOICE</h2><div class="mode">${esc(s.payment)}<br><small>${esc(s.invoice)}</small></div></div><div class="party"><b>Customer:</b> ${esc(s.customer)}<br><b>Billing Name:</b> ${esc(s.billingName||s.customer)}<br><b>Phone:</b> ${esc(s.phone||'')}</div><h3>▾ Billed Items</h3>${rows}<div class="totals"><div><span>Total Discount</span><b>${money(s.discount)}</b></div><div><span>Total Tax Amt</span><b>${money(0)}</b></div><div><span>Total Qty</span><b>${(s.items||[]).reduce((n,x)=>n+x.qty,0)||s.qty}</b></div><div><span>Subtotal</span><b>${money(s.gross)}</b></div><div class="grand"><span>Invoice Total</span><b>${money(s.total)}</b></div><div><span>Previous Balance</span><b>${money(s.previousBalance)}</b></div><div><span>Paid Now</span><b>${money(s.paid)}</b></div><div class="grand"><span>Party Balance</span><b>${money(s.closingBalance)}</b></div></div><p class="muted">Thank you for your business.</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()
 }
 async function backup(){let records={};for(let s of stores)records[s]=await all(s);let blob=new Blob([JSON.stringify({app:'New Khan Mobile',version:5,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='new-khan-mobile-backup-v5.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 async function restore(){let f=$('restoreFile').files[0];if(!f)return alert('Select backup JSON first.');if(!confirm('Restore replaces ALL records on this device. Have you downloaded a current backup?'))return;try{let d=JSON.parse(await f.text());if(!d.records||typeof d.records!=='object')throw Error('Invalid backup');for(let s of stores)if(d.records[s]!==undefined&&!Array.isArray(d.records[s]))throw Error('Invalid store: '+s);await txRun(stores,t=>stores.forEach(s=>{let os=t.objectStore(s);os.clear();(d.records[s]||[]).forEach(x=>os.put(x))}));await stats();alert('Restore complete. Reopen app.')}catch(e){alert('Restore failed: '+e.message)}}

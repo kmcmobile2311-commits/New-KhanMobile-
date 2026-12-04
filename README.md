@@ -27,3 +27,19 @@ Sales and purchase entry now support both `Item discount (%)` and `Item discount
 - Customer records support opening balance. Sale invoice displays previous balance, current invoice, payment mode, and balance due. Cash/Bank sale is treated as fully paid for the current invoice; Credit adds the invoice to outstanding.
 - Existing customers without openingBalance are treated as having 0 opening balance; existing sales and receipts are included in calculated previous balance.
 - IndexedDB schema version is unchanged; existing records are preserved.
+
+## Update v6 — rate autofill fix
+- Uses explicit form query selectors for product, purchase rate and sale rate controls.
+- Matches product IDs as strings to avoid numeric/string mismatch.
+- Reads both current and compatibility rate property names.
+- Purchase save writes cost/purchaseRate and price/saleRate fields.
+- IndexedDB schema remains version 3; existing data is retained.
+
+## Update v7 — Sale invoice layout and multi-item cart
+- Sale Invoice is the heading at the top of the sale screen and at the top of the printed invoice.
+- Customer, optional billing name, phone, Credit/Cash selector and party balance appear above billed items.
+- Supports multiple billed items in one invoice, with quantity, auto-filled sale rate, item percentage discount and fixed PKR discount.
+- Billed item cards show subtotal, discount percentage/amount and net item total.
+- Invoice totals show discount, tax (currently zero), total quantity, subtotal, invoice total, previous balance, paid now and closing party balance.
+- Cash mode treats current invoice as paid; Credit mode adds it to outstanding.
+- IndexedDB schema remains unchanged; existing records are preserved.
