@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123c35">
+  <meta name="description" content="New Khan Mobile offline billing and stock manager">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <title>New Khan Mobile</title>
+</head>
+<body>
+<header class="topbar">
+  <div><span class="eyebrow">NEW KHAN MOBILE TRADERS</span><h1>New Khan Mobile</h1></div>
+  <span class="offline" id="connection">Starting…</span>
+</header>
+<main>
+  <section class="welcome">
+    <p class="eyebrow">BUSINESS OVERVIEW</p><h2>Assalam-o-Alaikum</h2>
+    <p>Your shop records, saved on this device. Currency: PKR.</p>
+  </section>
+  <section class="stats">
+    <article><span>Products</span><strong id="productCount">0</strong></article>
+    <article><span>Stock units</span><strong id="stockCount">0</strong></article>
+    <article><span>Customers</span><strong id="customerCount">0</strong></article>
+  </section>
+  <section class="section-head"><p class="eyebrow">WORKSPACE</p><h2>Business modules</h2></section>
+  <nav class="modules" aria-label="Business modules">
+    <button data-view="products"><b>📦</b><span>Products & Stock</span><small>Models, accessories, quantity</small></button>
+    <button data-view="customers"><b>👥</b><span>Customers</span><small>Customer records</small></button>
+    <button data-view="sales"><b>🧾</b><span>Sales</span><small>Sales entries</small></button>
+    <button data-view="purchases"><b>🚚</b><span>Purchases</span><small>Supplier purchase entries</small></button>
+    <button data-view="expenses"><b>💸</b><span>Expenses</span><small>Daily shop expenses</small></button>
+    <button data-view="backup"><b>💾</b><span>Backup & Restore</span><small>Download or restore records</small></button>
+  </nav>
+  <section id="workspace" class="workspace" hidden></section>
+  <p class="notice">Starter version: records are stored in this browser on this device. Export backups regularly. Full invoicing, IMEI workflows, ledgers, reports and cloud backup are planned next.</p>
+</main>
+<footer>New Khan Mobile · Offline-first starter</footer>
+<script src="./app.js"></script>
+</body>
+</html>
