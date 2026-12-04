@@ -1,20 +1,20 @@
-# New Khan Mobile — Update v2
+# New Khan Mobile — Update v3
+Same IndexedDB database name, upgraded to version 3. Existing records in all earlier stores are retained; new stores are added for returns and transfers.
+### Added
+- Customer and supplier ledger view (based on recorded sales/purchases, returns, receipts and payments)
+- Cash-to-bank / bank-to-cash transfer register
+- Sales returns and purchase returns with stock adjustment
+- CSV product import/export and IMEI1 import/export
+- Backup now includes v3 stores
+### CSV formats
+Products: `name,category,qty,cost,price`
+IMEI1: `productName,imei,supplier,cost`
+Use UTF-8 CSV with a header row. Product names must match exactly for IMEI import. Duplicate IMEI1 values are skipped.
+### Important
+- Back up before replacing files. Do not clear browser site data.
+- Old unlinked sales/purchases remain preserved but are not included in linked ledger/P&L.
+- This remains a local offline prototype. OCR, cloud backup, full double-entry accounting, tax, bank reconciliation, payroll, multi-item invoices, and audit-grade controls are not included yet.
+- Do not put real customer data, IMEIs or backups in the public GitHub repository.
 
-## Data preservation
-Uses the existing IndexedDB name `NewKhanMobileDB` and upgrades database version 1 to 2. It does not clear or recreate existing stores (`products`, `customers`, `sales`, `purchases`, `expenses`). It adds `suppliers`, `imeis`, `receipts`, and `payments` stores. Download a fresh backup before updating.
-
-## Features
-- Product and opening stock records
-- Customer and supplier records
-- Product-linked purchases increase product quantity
-- Product-linked sales check and reduce quantity
-- Optional IMEI1 validation on sales and status update to sold
-- IMEI1 register, duplicate prevention and search
-- Customer receipts and supplier payments
-- Expenses
-- Basic estimated P&L for linked sales
-- Printable sale invoice
-- JSON backup and restore for old and new stores
-
-## Limitations
-Old starter sales/purchases are retained but treated as legacy and excluded from stock/P&L. IMEI register entries do not automatically alter product quantity; record purchases separately. This is a prototype, not full double-entry accounting. No cloud backup, OCR, Excel import, returns, tax module or authentication yet. IndexedDB is local to this browser profile. Never upload real customer data, IMEIs or backup JSON to the public repository.
+## Update v4 — Item discounts
+Sales and purchase entry now support both `Item discount (%)` and `Item discount (PKR)` per line. Calculation: gross = quantity × rate; percentage discount is calculated on gross; fixed PKR discount is then subtracted; net total is saved to the transaction. Combined discounts cannot exceed gross. Sales invoice print shows gross, discount percentage/amount, fixed discount and net total. Database name and IndexedDB version remain unchanged, so existing records are retained.
