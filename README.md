@@ -1,31 +1,20 @@
-# New Khan Mobile
+# New Khan Mobile — Update v2
 
-Offline-first starter project for New Khan Mobile Traders. Currency is PKR.
+## Data preservation
+Uses the existing IndexedDB name `NewKhanMobileDB` and upgrades database version 1 to 2. It does not clear or recreate existing stores (`products`, `customers`, `sales`, `purchases`, `expenses`). It adds `suppliers`, `imeis`, `receipts`, and `payments` stores. Download a fresh backup before updating.
 
-## Current starter features
-- Mobile-friendly dashboard
-- Local IndexedDB storage for products, customers, sales entries, purchase entries and expenses
-- Basic product stock totals
-- JSON backup download and restore
-- Service worker cache for offline app shell
+## Features
+- Product and opening stock records
+- Customer and supplier records
+- Product-linked purchases increase product quantity
+- Product-linked sales check and reduce quantity
+- Optional IMEI1 validation on sales and status update to sold
+- IMEI1 register, duplicate prevention and search
+- Customer receipts and supplier payments
+- Expenses
+- Basic estimated P&L for linked sales
+- Printable sale invoice
+- JSON backup and restore for old and new stores
 
-## Important
-This is an initial starter build, not the completed accounting system. It does not yet include production invoice printing, IMEI Excel import, stock deduction logic, customer/supplier ledgers, profit & loss, OCR bill scanning, or cloud backup. Those are planned development stages.
-
-## Run / test
-A service worker needs HTTPS or localhost. Upload the project to a GitHub repository, then enable GitHub Pages:
-1. Open repository Settings.
-2. Open Pages.
-3. Under Build and deployment choose Deploy from a branch.
-4. Select `main` and `/ (root)`, then Save.
-5. Open the generated HTTPS Pages URL on Android Chrome.
-6. Open the app once while online; after caching, the app shell can load offline.
-
-## Upload from Android browser
-1. Open the repository on github.com.
-2. Tap **Add file** then **Upload files**.
-3. Upload the contents of this ZIP (not the ZIP file itself): `index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, `sw.js`, `README.md`, and the `docs` folder.
-4. Commit changes to the `main` branch.
-
-## Data safety
-Data is saved in the browser's local storage database on that device and browser profile. Clearing browser data can erase it. Download JSON backups regularly. This starter has no login/security layer and should not be used for real financial records until the remaining modules and safeguards are implemented.
+## Limitations
+Old starter sales/purchases are retained but treated as legacy and excluded from stock/P&L. IMEI register entries do not automatically alter product quantity; record purchases separately. This is a prototype, not full double-entry accounting. No cloud backup, OCR, Excel import, returns, tax module or authentication yet. IndexedDB is local to this browser profile. Never upload real customer data, IMEIs or backup JSON to the public repository.

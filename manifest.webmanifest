@@ -1,11 +1,1 @@
-{
-  "name": "New Khan Mobile",
-  "short_name": "New Khan",
-  "description": "Offline billing, stock and accounts for New Khan Mobile Traders",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#f4f7f5",
-  "theme_color": "#123c35",
-  "icons": []
-}
+{"name":"New Khan Mobile","short_name":"New Khan","description":"Offline billing, stock and accounts","start_url":"./","scope":"./","display":"standalone","background_color":"#f4f7f5","theme_color":"#123c35","icons":[]}

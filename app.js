@@ -1,101 +1,29 @@
 'use strict';
-const DB_NAME = "NewKhanMobileDB", DB_VERSION = 1;
-const stores = ["products","customers","sales","purchases","expenses"];
-let db;
-const $ = id => document.getElementById(id);
-function openDB() {
-  return new Promise((resolve,reject) => {
-    const req = indexedDB.open(DB_NAME,DB_VERSION);
-    req.onupgradeneeded = () => {
-      const d=req.result;
-      for (const name of stores) if(!d.objectStoreNames.contains(name))
-        d.createObjectStore(name,{keyPath:"id",autoIncrement:true});
-    };
-    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
-  });
-}
-function all(store) {
-  return new Promise((resolve,reject)=>{
-    const req=db.transaction(store).objectStore(store).getAll();
-    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
-  });
-}
-function add(store,value) {
-  return new Promise((resolve,reject)=>{
-    const req=db.transaction(store,"readwrite").objectStore(store).add({...value,createdAt:new Date().toISOString()});
-    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
-  });
-}
-async function refreshStats() {
-  const [p,c]=await Promise.all([all("products"),all("customers")]);
-  $("productCount").textContent=p.length;
-  $("stockCount").textContent=p.reduce((n,x)=>n+(Number(x.qty)||0),0);
-  $("customerCount").textContent=c.length;
-}
-const configs={
- products:{title:"Products & Stock",store:"products",fields:[["name","Product / Model"],["category","Category (Mobile / Accessory)"],["qty","Quantity","number"],["cost","Purchase rate (PKR)","number"],["price","Sale rate (PKR)","number"]],summary:x=>`${x.name} · Qty: ${x.qty} · Sale: PKR ${x.price||0}`},
- customers:{title:"Customers",store:"customers",fields:[["name","Customer name"],["phone","Mobile number"],["note","Address / Note"]],summary:x=>`${x.name} · ${x.phone||"No phone"}`},
- sales:{title:"Sales Entry",store:"sales",fields:[["customer","Customer name"],["description","Item / IMEI details"],["qty","Quantity","number"],["total","Total amount (PKR)","number"],["payment","Payment mode (Cash / Bank / Credit)"]],summary:x=>`${x.customer} · PKR ${x.total} · ${x.payment}`},
- purchases:{title:"Purchase Entry",store:"purchases",fields:[["supplier","Supplier name"],["description","Item / IMEI details"],["qty","Quantity","number"],["total","Total amount (PKR)","number"]],summary:x=>`${x.supplier} · PKR ${x.total}`},
- expenses:{title:"Expenses",store:"expenses",fields:[["title","Expense description"],["amount","Amount (PKR)","number"],["note","Remarks"]],summary:x=>`${x.title} · PKR ${x.amount}`}
-};
-async function show(view) {
-  const area=$("workspace"); area.hidden=false; area.replaceChildren();
-  if(view==="backup") {
-    area.innerHTML='<h2>Backup & Restore</h2><p>Download a JSON backup of records stored on this device.</p><button class="primary" id="exportBackup">Download backup</button><div class="field"><label for="restoreFile">Restore from JSON backup</label><input id="restoreFile" type="file" accept="application/json"></div><button class="secondary" id="restoreBackup">Restore backup</button><p class="notice">Restore replaces the records currently stored in this app.</p>';
-    $("exportBackup").onclick=exportBackup; $("restoreBackup").onclick=restoreBackup; return;
-  }
-  const cfg=configs[view]; if(!cfg)return;
-  const heading=document.createElement("h2"); heading.textContent=cfg.title; area.append(heading);
-  const form=document.createElement("form"); form.id="entryForm";
-  cfg.fields.forEach(([key,label,type])=>{
-    const wrap=document.createElement("div");wrap.className="field";
-    const l=document.createElement("label");l.textContent=label;l.htmlFor="f_"+key;
-    const input=document.createElement("input");input.id="f_"+key;input.name=key;input.type=type||"text";input.required=key!=="note";
-    wrap.append(l,input);form.append(wrap);
-  });
-  const submit=document.createElement("button");submit.className="primary";submit.textContent="Save record";form.append(submit);area.append(form);
-  const list=document.createElement("div");area.append(list);
-  form.onsubmit=async e=>{
-    e.preventDefault();const data=Object.fromEntries(new FormData(form).entries());
-    for(const k in data)if(form.elements[k].type==="number")data[k]=Number(data[k]);
-    await add(cfg.store,data);form.reset();await renderList();await refreshStats();
-  };
-  async function renderList(){
-    const items=(await all(cfg.store)).reverse();list.replaceChildren();
-    if(!items.length){list.textContent="No records added yet.";return;}
-    for(const item of items){const row=document.createElement("div");row.className="record";row.textContent=cfg.summary(item);list.append(row);}
-  }
-  await renderList();
-}
-async function exportBackup(){
-  const data={app:"New Khan Mobile",version:1,exportedAt:new Date().toISOString(),records:{}};
-  for(const s of stores)data.records[s]=await all(s);
-  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
-  const url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="new-khan-mobile-backup.json";a.click();URL.revokeObjectURL(url);
-}
-async function restoreBackup(){
-  const file=$("restoreFile").files[0];if(!file){alert("Please select a backup file first.");return;}
-  if(!confirm("Restore backup? Existing records will be replaced."))return;
-  try{
-    const data=JSON.parse(await file.text());if(!data.records)throw new Error("Invalid backup file");
-    for(const s of stores){
-      await new Promise((resolve,reject)=>{const tx=db.transaction(s,"readwrite");tx.objectStore(s).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
-      for(const item of (data.records[s]||[]))await new Promise((resolve,reject)=>{
-        const tx=db.transaction(s,"readwrite");tx.objectStore(s).put(item);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
-      });
-    }
-    await refreshStats();alert("Backup restored successfully.");
-  }catch(e){alert("Restore failed: "+e.message);}
-}
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
-function updateConnection(){ $("connection").textContent=navigator.onLine?"Ready · Offline capable":"Offline"; }
-window.addEventListener("online",updateConnection);window.addEventListener("offline",updateConnection);updateConnection();
-(async()=>{
-  try{
-    db=await openDB();await refreshStats();
-    if("serviceWorker" in navigator && location.protocol.startsWith("http"))
-      navigator.serviceWorker.register("./sw.js").catch(console.error);
-  }catch(e){console.error(e);alert("Local database could not start in this browser.");}
-})();
+// v2: same DB name, safe version upgrade; existing stores/records are retained.
+const DB='NewKhanMobileDB',VERSION=2,stores=['products','customers','sales','purchases','expenses','suppliers','imeis','receipts','payments'];let db;
+const $=id=>document.getElementById(id),money=n=>'PKR '+(Number(n)||0).toLocaleString('en-PK'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB,VERSION);r.onupgradeneeded=()=>{let d=r.result;stores.forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id',autoIncrement:true})})};r.onsuccess=()=>{db=r.result;db.onversionchange=()=>db.close();ok()};r.onerror=()=>no(r.error)})}
+function all(s){return new Promise((ok,no)=>{let r=db.transaction(s).objectStore(s).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function add(s,v){return new Promise((ok,no)=>{let r=db.transaction(s,'readwrite').objectStore(s).add({...v,createdAt:new Date().toISOString()});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function txRun(names,fn){return new Promise((ok,no)=>{let t=db.transaction(names,'readwrite');try{fn(t)}catch(e){t.abort();no(e);return}t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error||Error('Transaction aborted'))})}
+async function stats(){let[p,c,i]=await Promise.all([all('products'),all('customers'),all('imeis')]);$('productCount').textContent=p.length;$('stockCount').textContent=p.reduce((n,x)=>n+(+x.qty||0),0);$('customerCount').textContent=c.length;$('imeiCount').textContent=i.filter(x=>x.status!=='sold').length}
+const input=(n,l,t='text',req=true)=>`<div class="field"><label>${l}</label><input name="${n}" type="${t}" ${req?'required':''}></div>`;
+const select=(n,l,opts,req=true)=>`<div class="field"><label>${l}</label><select name="${n}" ${req?'required':''}>${opts.map(o=>`<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('')}</select></div>`;
+const data=f=>{let d=Object.fromEntries(new FormData(f));for(let e of f.elements)if(e.name&&e.type==='number')d[e.name]=Number(d[e.name]||0);return d};
+async function list(store,fmt){let a=(await all(store)).sort((x,y)=>(y.id||0)-(x.id||0));$('records').innerHTML=a.length?a.map(x=>`<div class="record">${fmt(x)} <span class="pill">#${x.id}</span></div>`).join(''):'<p class="muted">No records yet.</p>'}
+async function show(v){let w=$('workspace');w.hidden=false;w.innerHTML='<p>Loading…</p>';let[p,c,sup,im]=await Promise.all(['products','customers','suppliers','imeis'].map(all));let po=p.map(x=>({v:x.id,t:`${x.name} (Stock ${x.qty||0})`}));
+if(v==='products'){w.innerHTML=`<h2>Products & Stock</h2><form id="f">${input('name','Product / Model')}${select('category','Category',[{v:'Mobile',t:'Mobile'},{v:'Accessory',t:'Accessory'},{v:'Other',t:'Other'}])}${input('qty','Opening quantity','number')}${input('cost','Purchase rate (PKR)','number')}${input('price','Sale rate (PKR)','number')}<button class="primary">Save product</button></form><div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();await add('products',data(e.target));e.target.reset();await list('products',x=>`${esc(x.name)} · Qty ${x.qty} · ${money(x.price)}`);stats()};await list('products',x=>`${esc(x.name)} · Qty ${x.qty} · ${money(x.price)}`);return}
+if(v==='customers'||v==='suppliers'){let st=v;w.innerHTML=`<h2>${v==='customers'?'Customers':'Suppliers'}</h2><form id="f">${input('name',v==='customers'?'Customer name':'Supplier name')}${input('phone','Mobile number','tel',false)}${input('note','Address / Note','text',false)}<button class="primary">Save</button></form><div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();await add(st,data(e.target));e.target.reset();await list(st,x=>`${esc(x.name)} · ${esc(x.phone||'')}`);stats()};await list(st,x=>`${esc(x.name)} · ${esc(x.phone||'')}`);return}
+if(v==='purchases'||v==='sales'){if(!p.length){w.innerHTML='<h2>Entry</h2><p class="muted">Pehle Products & Stock mein product add karein.</p>';return}let sale=v==='sales';w.innerHTML=`<h2>${sale?'Sales & Invoice':'Purchase Entry'}</h2><form id="f">${sale?select('customer','Customer',[{v:'Walk-in',t:'Walk-in'},...c.map(x=>({v:x.name,t:x.name}))],false):select('supplier','Supplier',[{v:'',t:'Select supplier'},...sup.map(x=>({v:x.name,t:x.name}))],false)}${select('productId','Product',po)}${input('qty','Quantity','number')}${input('rate',sale?'Sale rate per unit (PKR)':'Purchase rate per unit (PKR)','number')}${sale?input('imei','IMEI1 (optional)','text',false)+select('payment','Payment mode',[{v:'Cash',t:'Cash'},{v:'Bank',t:'Bank'},{v:'Credit',t:'Credit'}]):input('invoice','Supplier invoice no.','text',false)}<button class="primary">Save ${sale?'sale':'purchase'}</button></form><div id="records"></div>`;
+$('f').onsubmit=async e=>{e.preventDefault();let d=data(e.target),prod=p.find(x=>x.id===Number(d.productId)),q=Number(d.qty),rate=Number(d.rate);if(!prod||q<=0||rate<0)return alert('Product, quantity and rate check karein.');if(sale&&Number(prod.qty)<q)return alert('Stock kam hai.');let imei=(d.imei||'').trim(),found=im.find(x=>x.imei===imei);if(sale&&imei&&(!found||found.status==='sold'||found.productId!==prod.id))return alert('IMEI available nahi ya selected model se match nahi karta.');let total=q*rate,invoice=sale?'NKM-'+Date.now():d.invoice;try{await txRun(['products',v,...(sale?['imeis']:[])],t=>{prod.qty=(Number(prod.qty)||0)+(sale?-q:q);if(!sale)prod.cost=rate;t.objectStore('products').put(prod);t.objectStore(v).add({...d,productId:prod.id,productName:prod.name,qty:q,rate,total,cost:Number(prod.cost)||0,invoice,createdAt:new Date().toISOString()});if(sale&&imei){found.status='sold';found.saleInvoice=invoice;t.objectStore('imeis').put(found)}});e.target.reset();await list(v,x=>`${esc(x.invoice||'Legacy')} · ${esc(x.productName||x.description||'Entry')} · Qty ${x.qty||0} · ${money(x.total)}`);await stats();if(sale)printInvoice({invoice,customer:d.customer||'Walk-in',productName:prod.name,qty:q,rate,total,payment:d.payment})}catch(err){alert('Save failed: '+err.message)}};await list(v,x=>`${esc(x.invoice||'Legacy')} · ${esc(x.productName||x.description||'Entry')} · Qty ${x.qty||0} · ${money(x.total)}`);return}
+if(v==='imeis'){w.innerHTML=`<h2>IMEI1 Stock Register</h2><form id="f">${select('productId','Product',po)}${input('imei','IMEI1')}${input('supplier','Supplier / Purchased from','text',false)}${input('cost','Purchase cost (PKR)','number',false)}<button class="primary">Add IMEI1</button></form>${input('search','Search IMEI1','text',false)}<div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();let d=data(e.target),num=d.imei.trim();if((await all('imeis')).some(x=>x.imei===num))return alert('Duplicate IMEI1 already exists.');let prod=p.find(x=>x.id===Number(d.productId));await add('imeis',{...d,imei:num,productId:prod.id,productName:prod.name,cost:Number(d.cost)||0,status:'available'});e.target.reset();await imeiList();stats()};$('search').oninput=imeiList;await imeiList();return}
+if(v==='accounts'){w.innerHTML=`<h2>Receipts & Payments</h2><form id="f">${select('kind','Entry type',[{v:'receipt',t:'Customer receipt'},{v:'payment',t:'Supplier payment'}])}${input('party','Customer / Supplier name')}${input('amount','Amount (PKR)','number')}${input('method','Cash / Bank','text',false)}${input('note','Remarks','text',false)}<button class="primary">Save entry</button></form><div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();let d=data(e.target);await add(d.kind==='receipt'?'receipts':'payments',d);e.target.reset();await accountList()};await accountList();return}
+if(v==='expenses'){w.innerHTML=`<h2>Expenses</h2><form id="f">${input('title','Expense description')}${input('amount','Amount (PKR)','number')}${input('note','Remarks','text',false)}<button class="primary">Save expense</button></form><div id="records"></div>`;$('f').onsubmit=async e=>{e.preventDefault();await add('expenses',data(e.target));e.target.reset();await list('expenses',x=>`${esc(x.title)} · ${money(x.amount)}`)};await list('expenses',x=>`${esc(x.title)} · ${money(x.amount)}`);return}
+if(v==='reports'){let[a,b,x]=await Promise.all(['sales','purchases','expenses'].map(all));let valid=a.filter(z=>z.productId&&z.cost!==undefined),sales=valid.reduce((n,z)=>n+(+z.total||0),0),cogs=valid.reduce((n,z)=>n+(+z.cost||0)*(+z.qty||0),0),expense=x.reduce((n,z)=>n+(+z.amount||0),0),purchase=b.filter(z=>z.productId).reduce((n,z)=>n+(+z.total||0),0);w.innerHTML=`<h2>Profit & Loss Summary</h2><p class="muted">New linked transactions only; legacy starter entries excluded.</p><div class="record">Sales <b>${money(sales)}</b></div><div class="record">Cost of goods sold <b>${money(cogs)}</b></div><div class="record">Gross profit <b>${money(sales-cogs)}</b></div><div class="record">Expenses <b>${money(expense)}</b></div><div class="record">Estimated net profit <b>${money(sales-cogs-expense)}</b></div><div class="record">Purchases (info) <b>${money(purchase)}</b></div><p class="muted">Basic estimate, not a complete audited accounting statement.</p>`;return}
+if(v==='backup'){w.innerHTML='<h2>Backup & Restore</h2><p class="muted">Includes all old and new records.</p><button class="primary" id="export">Download JSON backup</button><div class="field"><label>Choose backup file</label><input id="restoreFile" type="file" accept="application/json"></div><button class="secondary" id="restore">Restore backup</button><p class="notice">Restore replaces all local records. Download a fresh backup first.</p>';$('export').onclick=backup;$('restore').onclick=restore;return}}
+async function imeiList(){let q=($('search')?.value||'').toLowerCase(),a=(await all('imeis')).filter(x=>String(x.imei).toLowerCase().includes(q));$('records').innerHTML=a.length?a.map(x=>`<div class="record">${esc(x.imei)} · ${esc(x.productName)} <span class="pill">${esc(x.status)}</span><br><small>${esc(x.supplier||'')}</small></div>`).join(''):'<p class="muted">No IMEI found.</p>'}
+async function accountList(){let[r,p]=await Promise.all([all('receipts'),all('payments')]);$('records').innerHTML='<h3>Customer receipts</h3>'+r.map(x=>`<div class="record">${esc(x.party)} · ${money(x.amount)}</div>`).join('')+'<h3>Supplier payments</h3>'+p.map(x=>`<div class="record">${esc(x.party)} · ${money(x.amount)}</div>`).join('')}
+function printInvoice(s){let w=window.open('','_blank');if(!w){alert('Allow popups to print invoice.');return}w.document.write(`<h2 style="text-align:center">NEW KHAN MOBILE TRADERS</h2><p>Invoice: ${esc(s.invoice)}</p><p>Customer: ${esc(s.customer)}</p><table border="1" cellpadding="8" width="100%"><tr><th>Product</th><th>Qty</th><th>Rate</th><th>Total</th></tr><tr><td>${esc(s.productName)}</td><td>${s.qty}</td><td>${money(s.rate)}</td><td>${money(s.total)}</td></tr></table><h3>Total: ${money(s.total)}</h3><p>Payment: ${esc(s.payment)}</p><script>onload=()=>print()<\/script>`);w.document.close()}
+async function backup(){let records={};for(let s of stores)records[s]=await all(s);let blob=new Blob([JSON.stringify({app:'New Khan Mobile',version:2,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='new-khan-mobile-backup-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+async function restore(){let f=$('restoreFile').files[0];if(!f)return alert('Select backup JSON first.');if(!confirm('Restore replaces ALL records on this device. Have you downloaded a current backup?'))return;try{let d=JSON.parse(await f.text());if(!d.records||typeof d.records!=='object')throw Error('Invalid backup');for(let s of stores)if(d.records[s]!==undefined&&!Array.isArray(d.records[s]))throw Error('Invalid store: '+s);await txRun(stores,t=>stores.forEach(s=>{let os=t.objectStore(s);os.clear();(d.records[s]||[]).forEach(x=>os.put(x))}));await stats();alert('Restore complete. Reopen app.')}catch(e){alert('Restore failed: '+e.message)}}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));function connection(){$('connection').textContent=navigator.onLine?'Ready · Offline capable':'Offline'};addEventListener('online',connection);addEventListener('offline',connection);connection();(async()=>{try{await openDB();await stats();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(console.error)}catch(e){console.error(e);alert('Local database could not start.')}})();

@@ -1,10 +1,10 @@
-# Upload guide (Android)
+# Upload guide
+1. Open the live app and download a fresh JSON backup first.
+2. Extract this ZIP.
+3. In GitHub open the repository → Code → Add file → Upload files.
+4. Upload/replace these five files: `index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, `sw.js`.
+5. Commit to `main`, then wait for Pages deployment to finish.
+6. Reopen the app in Chrome. Do not clear site storage/data.
+7. If the old screen remains, close the app tab(s) and reopen.
 
-1. Download and extract `New-Khan-Mobile-Source.zip` on your phone using My Files / Files.
-2. Open https://github.com/kmcmobile2311-commits/New-KhanMobile-
-3. Tap **Add file** -> **Upload files**.
-4. Select the extracted files and folders. If the file picker cannot select a folder, upload the six root files first, then upload `docs/ROADMAP.md` and `docs/UPLOAD-GUIDE.md` separately.
-5. Scroll down, enter commit message `Add New Khan Mobile starter source`, and tap **Commit changes**.
-6. Send a screenshot of the repository after upload.
-
-Do not upload passwords, API keys, signing keys or private customer data.
+Do not upload backup JSON or real business/customer/IMEI data to GitHub.
