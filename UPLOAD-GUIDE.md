@@ -6,3 +6,6 @@
 5. Commit to `main` and wait for the green Pages deployment tick.
 6. Reopen the app. Do not clear browser site data/storage.
 The database name remains NewKhanMobileDB and upgrade version is 3; previous records are retained. Never upload backup JSON or real shop data to GitHub.
+
+## v5 notes
+Before updating, download a fresh JSON backup. Replace the same five app files. Database schema version is unchanged; do not clear browser site data. After deployment, reload the app and verify product rate autofill and invoice balance display.

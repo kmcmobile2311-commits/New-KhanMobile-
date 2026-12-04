@@ -18,3 +18,12 @@ Use UTF-8 CSV with a header row. Product names must match exactly for IMEI impor
 
 ## Update v4 — Item discounts
 Sales and purchase entry now support both `Item discount (%)` and `Item discount (PKR)` per line. Calculation: gross = quantity × rate; percentage discount is calculated on gross; fixed PKR discount is then subtracted; net total is saved to the transaction. Combined discounts cannot exceed gross. Sales invoice print shows gross, discount percentage/amount, fixed discount and net total. Database name and IndexedDB version remain unchanged, so existing records are retained.
+
+## Update v5 — Rate autofill, discount visibility, customer balance
+- Purchase product selection fills saved purchase cost and saved sale rate automatically.
+- Saving a purchase updates the product's purchase cost and sale rate.
+- Sales product selection fills saved sale rate automatically.
+- Discount percentage and PKR discount fields are explicit, visible, and included in the invoice.
+- Customer records support opening balance. Sale invoice displays previous balance, current invoice, payment mode, and balance due. Cash/Bank sale is treated as fully paid for the current invoice; Credit adds the invoice to outstanding.
+- Existing customers without openingBalance are treated as having 0 opening balance; existing sales and receipts are included in calculated previous balance.
+- IndexedDB schema version is unchanged; existing records are preserved.
