@@ -43,3 +43,10 @@ Sales and purchase entry now support both `Item discount (%)` and `Item discount
 - Invoice totals show discount, tax (currently zero), total quantity, subtotal, invoice total, previous balance, paid now and closing party balance.
 - Cash mode treats current invoice as paid; Credit mode adds it to outstanding.
 - IndexedDB schema remains unchanged; existing records are preserved.
+
+
+## Version 8 — Vepaar-inspired interface
+- Reworked the home dashboard, bottom navigation, item catalog cards and menu to match the supplied Vepaar screenshots' general layout and color language.
+- Kept the existing IndexedDB database name and schema version (3); existing local records are not intentionally cleared or migrated.
+- Existing business modules remain available from Menu.
+- This is an original interface inspired by the supplied screenshots, not a copy of Vepaar's proprietary app or assets.

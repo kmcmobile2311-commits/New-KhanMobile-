@@ -15,3 +15,11 @@ Replace the same five app files after downloading a fresh backup. Do not clear b
 
 ## v7 Sale invoice layout
 Replace the same five app files after taking a fresh JSON backup. No database schema change. The sale screen now supports multi-item invoices and prints the Sale Invoice heading at the top.
+
+
+## Version 8 upload
+1. Download a fresh JSON backup in the current app first.
+2. Extract this ZIP.
+3. Replace `index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, and `sw.js` in the GitHub repository root.
+4. Commit changes and wait for the Pages workflow green tick.
+5. Reopen the app and refresh. Do not clear browser/site data. The database name and version remain unchanged.
