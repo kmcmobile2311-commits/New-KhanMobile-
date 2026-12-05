@@ -29,3 +29,10 @@ Replace the same five app files after taking a fresh JSON backup. No database sc
 - Purchase invoice supports inline new-product creation, supplier/party selection, generated purchase invoice numbers, and saved invoice preview/print.
 - Purchase CSV import is available using columns: productName, qty, rate, saleRate, discountPct, discountRs. Export the Excel sheet as CSV UTF-8 first.
 - Sales saved invoices now have Preview / Print actions. Existing IndexedDB records are retained; do not clear browser site data.
+
+
+## Version 10 corrections
+- Discount (PKR) is per unit and multiplies by quantity in sale and purchase: Qty 2 × Rs 50 = Rs 100.
+- Customer and supplier ledgers use saved party dropdowns, opening balances, sales/purchases, returns, receipts and payments.
+- Purchase import and Import/Export tools accept .xlsx and .csv. XLSX is parsed in-browser; no server upload.
+- Same IndexedDB database and version 3; do not clear browser data. Download backup before replacing the five app files.

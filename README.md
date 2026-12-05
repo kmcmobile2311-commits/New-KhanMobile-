@@ -56,3 +56,10 @@ Sales and purchase entry now support both `Item discount (%)` and `Item discount
 - Purchase invoice supports inline new-product creation, supplier/party selection, generated purchase invoice numbers, and saved invoice preview/print.
 - Purchase CSV import is available using columns: productName, qty, rate, saleRate, discountPct, discountRs. Export the Excel sheet as CSV UTF-8 first.
 - Sales saved invoices now have Preview / Print actions. Existing IndexedDB records are retained; do not clear browser site data.
+
+
+## Update v10 — Discount quantity, ledgers and Excel
+- Fixed Rs discount to apply per unit × quantity. Example: Qty 2 × Rs 50 = Rs 100 discount.
+- Added customer/supplier ledger dropdown and opening balance handling.
+- Added native offline XLSX workbook reading for purchase import and general product/IMEI import, alongside CSV.
+- Existing IndexedDB database name and version remain unchanged; no records are cleared.
