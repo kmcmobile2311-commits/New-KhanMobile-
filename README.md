@@ -50,3 +50,9 @@ Sales and purchase entry now support both `Item discount (%)` and `Item discount
 - Kept the existing IndexedDB database name and schema version (3); existing local records are not intentionally cleared or migrated.
 - Existing business modules remain available from Menu.
 - This is an original interface inspired by the supplied screenshots, not a copy of Vepaar's proprietary app or assets.
+
+
+## Version 9 update
+- Purchase invoice supports inline new-product creation, supplier/party selection, generated purchase invoice numbers, and saved invoice preview/print.
+- Purchase CSV import is available using columns: productName, qty, rate, saleRate, discountPct, discountRs. Export the Excel sheet as CSV UTF-8 first.
+- Sales saved invoices now have Preview / Print actions. Existing IndexedDB records are retained; do not clear browser site data.

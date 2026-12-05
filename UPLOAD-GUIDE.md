@@ -23,3 +23,9 @@ Replace the same five app files after taking a fresh JSON backup. No database sc
 3. Replace `index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, and `sw.js` in the GitHub repository root.
 4. Commit changes and wait for the Pages workflow green tick.
 5. Reopen the app and refresh. Do not clear browser/site data. The database name and version remain unchanged.
+
+
+## Version 9 update
+- Purchase invoice supports inline new-product creation, supplier/party selection, generated purchase invoice numbers, and saved invoice preview/print.
+- Purchase CSV import is available using columns: productName, qty, rate, saleRate, discountPct, discountRs. Export the Excel sheet as CSV UTF-8 first.
+- Sales saved invoices now have Preview / Print actions. Existing IndexedDB records are retained; do not clear browser site data.
